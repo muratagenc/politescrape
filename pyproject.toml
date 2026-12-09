@@ -7,7 +7,7 @@ name = "politescrape"
 version = "0.1.0"
 description = "Polite web data extraction: robots.txt, rate limits, retries, cache, CSV/SQLite - standard library only"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [{name = "muratagenc"}]
 keywords = ["web-scraping", "crawler", "robots-txt", "csv", "sqlite"]
