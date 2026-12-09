@@ -6,7 +6,7 @@ Extract records from web pages into CSV, SQLite or JSON while respecting the sit
 standard library only).
 
 - Obeys `robots.txt`, including `Crawl-delay`, on every redirect hop (a delay over 60 s means the site is skipped)
-- Redirects cannot leave the starting site; very deeply nested HTML is handled safely
+- Redirects cannot change the site name or port (except the http to https upgrade); very deeply nested HTML is handled safely
 - Waits between requests to the same host; retries 429/5xx with backoff and honours `Retry-After`
 - ETag / Last-Modified cache, so unchanged pages are not downloaded twice
 - Small CSS-like selectors (`div.item a.name@href`)
@@ -27,6 +27,9 @@ Check a site's terms before scraping it, and do not collect personal data withou
 ## Limits
 
 No JavaScript rendering, and selectors cover tag, class, id, attribute and descendant only.
+
+It does not check which IP address a name resolves to, so it is a tool for sites you choose yourself. Do not expose it
+as a service that fetches URLs supplied by strangers: DNS tricks could point it at internal machines.
 
 ## Tests
 

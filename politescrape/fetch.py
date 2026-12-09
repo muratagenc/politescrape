@@ -31,8 +31,15 @@ class Response:
     from_cache: bool = False
 
 
-def _site(url: str) -> str:
-    return (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.")
+def _site(url: str) -> tuple[str, int]:
+    p = urllib.parse.urlsplit(url)
+    return (p.hostname or "").removeprefix("www."), p.port or (443 if p.scheme == "https" else 80)
+
+
+def _same_site(start: tuple[str, int], url: str) -> bool:
+    """Same name and port; the one change allowed is the usual upgrade from http (80) to https (443)."""
+    now = _site(url)
+    return now == start or (start[1] == 80 and now == (start[0], 443))
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -116,8 +123,8 @@ class Fetcher:
         scraper to another server, such as one on your own network."""
         site = _site(url)
         for _ in range(max_redirects + 1):
-            if _site(url) != site:
-                raise Disallowed(f"redirect leaves {site}: {url}")
+            if not _same_site(site, url):
+                raise Disallowed(f"redirect leaves {site[0]}:{site[1]}: {url}")
             if not self.allowed(url):
                 raise Disallowed(url)
             result = self._get_once(url)

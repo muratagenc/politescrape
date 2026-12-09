@@ -9,7 +9,7 @@ from pathlib import Path
 
 from politescrape.crawl import crawl, write_csv, write_sqlite
 from politescrape.extract import field, parse, records
-from politescrape.fetch import Disallowed, FetchError, Fetcher
+from politescrape.fetch import Disallowed, FetchError, Fetcher, _same_site, _site
 
 PAGE1 = """<html><body><h1>Shop</h1>
 <div class="item"><a class="name" href="/a">Apple</a><span class="price">1.20</span></div>
@@ -131,6 +131,15 @@ class Politeness(Base):
     def test_other_schemes_are_refused(self):
         with self.assertRaises(Disallowed):
             self.fetcher().get("file:///etc/passwd")
+
+
+class SameSite(unittest.TestCase):
+    def test_name_and_port_must_match_except_https_upgrade(self):
+        start = _site("http://example.com/a")
+        self.assertTrue(_same_site(start, "https://www.example.com/b"))
+        for url in ("http://example.com:8080/", "http://other.com/", "https://example.com:6379/"):
+            self.assertFalse(_same_site(start, url), url)
+        self.assertFalse(_same_site(_site("https://example.com/"), "http://example.com/"))   # no downgrade
 
 
 class Extraction(unittest.TestCase):
