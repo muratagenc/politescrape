@@ -21,8 +21,8 @@ def crawl(fetcher: Fetcher, start: str, fields: dict[str, str], item: str | None
         url = queue.popleft()
         try:
             page = fetcher.get(url)
-        except Disallowed:
-            log(f"skipped (robots.txt): {url}")
+        except Disallowed as e:
+            log(f"skipped (not allowed): {e}")
             continue
         except FetchError as e:
             log(f"failed: {e}")

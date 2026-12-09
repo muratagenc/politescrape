@@ -22,6 +22,7 @@ PAGE2 = """<div class="item"><a class="name" href="/c">Plum</a><span class="pric
 class Site(BaseHTTPRequestHandler):
     hits: list = []
     flaky = 0
+    robots_extra = ""
 
     def log_message(self, *args):
         pass
@@ -38,7 +39,9 @@ class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         Site.hits.append(self.path)
         if self.path == "/robots.txt":
-            return self._send(200, "User-agent: *\nDisallow: /private\n")
+            return self._send(200, f"User-agent: *\nDisallow: /private\n{Site.robots_extra}")
+        if self.path == "/offsite":
+            return self._send(302, headers=[("Location", f"http://localhost:{self.server.server_address[1]}/page2")])
         if self.path == "/":
             return self._send(200, PAGE1)
         if self.path == "/page2":
@@ -68,7 +71,7 @@ class Base(unittest.TestCase):
         cls.server.server_close()
 
     def setUp(self):
-        Site.hits, Site.flaky = [], 0
+        Site.hits, Site.flaky, Site.robots_extra = [], 0, ""
         self.sleeps = []
         self.now = 0.0
 
@@ -89,6 +92,17 @@ class Politeness(Base):
         with self.assertRaises(Disallowed):
             self.fetcher().get(self.url + "/sneaky")
         self.assertNotIn("/private/secret", Site.hits)
+
+    def test_redirect_to_another_host_is_refused(self):
+        with self.assertRaisesRegex(Disallowed, "redirect leaves"):
+            self.fetcher(delay=0).get(self.url + "/offsite")
+        self.assertNotIn("/page2", Site.hits)
+
+    def test_huge_crawl_delay_does_not_hang(self):
+        Site.robots_extra = "Crawl-delay: 999999999\n"
+        with self.assertRaisesRegex(Disallowed, "crawl delay"):
+            self.fetcher(delay=0).get(self.url + "/")
+        self.assertFalse(self.sleeps)
 
     def test_delay_between_requests(self):
         f = self.fetcher(delay=2)
@@ -127,6 +141,11 @@ class Extraction(unittest.TestCase):
         self.assertEqual(len(root.select("div.item")), 2)
         self.assertEqual(len(root.select("a[href=/a]")), 1)
         self.assertEqual(records(root, "div.item", {"n": "a.name"}), [{"n": "Apple"}, {"n": "Pear"}])
+
+    def test_hostile_nesting_does_not_crash(self):
+        root = parse("<div>" * 20000 + "<h1>deep</h1>")
+        self.assertEqual(field(root, "h1"), "deep")
+        self.assertIn("deep", root.text())
 
     def test_unclosed_tags_and_scripts(self):
         root = parse("<div id=x><p>one<p>two<script>bad()</script></div><p>after</p>")

@@ -9,6 +9,7 @@ import re
 from html.parser import HTMLParser
 
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+MAX_DEPTH = 200        # deeper tags are kept as siblings, so hostile nesting cannot exhaust the recursion limit
 PART = re.compile(r"([#.]?)([\w-]+)|\[([\w-]+)(?:=[\"']?([^\"'\]]*)[\"']?)?\]")
 
 
@@ -68,6 +69,8 @@ class _Builder(HTMLParser):
         self.stack = [self.root]
 
     def handle_starttag(self, tag, attrs):
+        if len(self.stack) >= MAX_DEPTH:
+            self.stack.pop()                             # the new tag becomes a sibling and keeps its own text
         node = Node(tag, {k: (v or "") for k, v in attrs}, self.stack[-1])
         self.stack[-1].children.append(node)
         if tag not in VOID:

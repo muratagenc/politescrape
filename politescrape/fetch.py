@@ -31,6 +31,10 @@ class Response:
     from_cache: bool = False
 
 
+def _site(url: str) -> str:
+    return (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.")
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Redirects are followed by hand so every hop is checked against robots.txt and rate limited."""
 
@@ -41,9 +45,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 class Fetcher:
     def __init__(self, user_agent: str = "politescrape/0.1", delay: float = 1.0, retries: int = 3,
                  timeout: float = 30, cache_dir: str | Path | None = None, max_bytes: int = 5_000_000,
-                 sleep=time.sleep, clock=time.monotonic):
+                 sleep=time.sleep, clock=time.monotonic, max_delay: float = 60):
         self.user_agent, self.delay, self.retries = user_agent, delay, retries
-        self.timeout, self.max_bytes = timeout, max_bytes
+        self.timeout, self.max_bytes, self.max_delay = timeout, max_bytes, max_delay
         self.cache = Path(cache_dir) if cache_dir else None
         if self.cache:
             self.cache.mkdir(parents=True, exist_ok=True)
@@ -108,7 +112,12 @@ class Fetcher:
 
     # ----------------------------------------------------------------------------------------------- fetch
     def get(self, url: str, max_redirects: int = 5) -> Response:
+        """Redirects may not leave the starting site (a leading "www." is ignored), so a page cannot send the
+        scraper to another server, such as one on your own network."""
+        site = _site(url)
         for _ in range(max_redirects + 1):
+            if _site(url) != site:
+                raise Disallowed(f"redirect leaves {site}: {url}")
             if not self.allowed(url):
                 raise Disallowed(url)
             result = self._get_once(url)
@@ -120,7 +129,10 @@ class Fetcher:
     def _get_once(self, url: str) -> Response | str:
         """A Response, or the Location of a redirect."""
         host = urllib.parse.urlsplit(url).netloc
-        delay = max(self.delay, float(self.robots(url).crawl_delay(self.user_agent) or 0))
+        asked = float(self.robots(url).crawl_delay(self.user_agent) or 0)
+        if asked > self.max_delay:                       # honouring it would hang; ignoring it would be rude
+            raise Disallowed(f"{host} asks for a {asked:.0f}s crawl delay (limit {self.max_delay:.0f}s)")
+        delay = max(self.delay, asked)
         cached = self._cached(url)
         headers = {"User-Agent": self.user_agent}
         if cached and cached.get("etag"):

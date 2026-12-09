@@ -5,7 +5,8 @@
 Extract records from web pages into CSV, SQLite or JSON while respecting the site. **No dependencies** (Python
 standard library only).
 
-- Obeys `robots.txt`, including `Crawl-delay`, on every redirect hop
+- Obeys `robots.txt`, including `Crawl-delay`, on every redirect hop (a delay over 60 s means the site is skipped)
+- Redirects cannot leave the starting site; very deeply nested HTML is handled safely
 - Waits between requests to the same host; retries 429/5xx with backoff and honours `Retry-After`
 - ETag / Last-Modified cache, so unchanged pages are not downloaded twice
 - Small CSS-like selectors (`div.item a.name@href`)
